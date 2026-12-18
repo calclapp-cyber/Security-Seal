@@ -367,7 +367,7 @@
 </div>
 
 <script>
-  const TOTAL_ROWS = 20;
+  const TOTAL_ROWS = 40;
   const STORAGE_KEY = 'kelowna_north_28026_seal_log_v1';
   const LOCATIONS = [
     'North door',
@@ -400,8 +400,20 @@
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length === TOTAL_ROWS) {
-          logData = parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Pad a shorter saved log (e.g. the old 20-row form) out to
+          // TOTAL_ROWS instead of discarding it, so existing entries
+          // survive when the form grows.
+          logData = Array.from({ length: TOTAL_ROWS }, (_, i) => {
+            const row = parsed[i];
+            return row ? { date: '', sealNumber: '', photo: '', location: '', signature: '', ...row } : {
+              date: '',
+              sealNumber: '',
+              photo: '',
+              location: '',
+              signature: ''
+            };
+          });
           mergeSeedRows();
           return;
         }
@@ -447,7 +459,17 @@
     const tbody = document.getElementById('logBody');
     tbody.innerHTML = '';
 
+    // Show the original 20 rows, then grow a few rows at a time as
+    // entries fill in, so the printed log stays one page until the
+    // entries themselves need a second page.
+    let lastFilled = -1;
     for (let i = 0; i < TOTAL_ROWS; i++) {
+      const r = logData[i];
+      if (r && (r.date || r.sealNumber || r.photo || r.location || r.signature)) lastFilled = i;
+    }
+    const visibleRows = Math.min(TOTAL_ROWS, Math.max(20, lastFilled + 4));
+
+    for (let i = 0; i < visibleRows; i++) {
       const row = logData[i];
       const tr = document.createElement('tr');
 
